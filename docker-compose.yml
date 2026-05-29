@@ -1,0 +1,55 @@
+# Local production-like stack: Postgres + PgBouncer pooler + Redis + app.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: apex
+      POSTGRES_PASSWORD: apex
+      POSTGRES_DB: apex
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U apex']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  pgbouncer:
+    image: edoburu/pgbouncer:latest
+    environment:
+      DB_HOST: postgres
+      DB_USER: apex
+      DB_PASSWORD: apex
+      DB_NAME: apex
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: 1000
+      DEFAULT_POOL_SIZE: 20
+    ports:
+      - '6432:6432'
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  redis:
+    image: redis:7-alpine
+    command: ['redis-server', '--save', '', '--appendonly', 'no']
+    ports:
+      - '6379:6379'
+
+  app:
+    build: .
+    env_file: .env.local
+    environment:
+      # Inside the compose network, talk to the pooler by service name.
+      DATABASE_URL: 'postgresql://apex:apex@pgbouncer:6432/apex?pgbouncer=true&connection_limit=1'
+      DIRECT_DATABASE_URL: 'postgresql://apex:apex@postgres:5432/apex'
+    ports:
+      - '3000:3000'
+    depends_on:
+      - pgbouncer
+      - redis
+
+volumes:
+  pgdata:

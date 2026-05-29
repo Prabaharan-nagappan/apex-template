@@ -1,0 +1,51 @@
+@import 'tailwindcss';
+
+/* Class-based dark mode (toggled by ThemeToggle / inline head script). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens — distinctive editorial/technical palette, not generic. */
+@theme {
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+
+  --color-paper: oklch(0.99 0.005 95);
+  --color-ink: oklch(0.22 0.02 265);
+  --color-accent: oklch(0.62 0.19 25); /* warm terracotta */
+}
+
+/* Dark theme token overrides. */
+.dark {
+  --color-paper: oklch(0.18 0.02 265);
+  --color-ink: oklch(0.95 0.01 95);
+  --color-accent: oklch(0.72 0.17 30);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .font-display {
+    font-family: var(--font-display);
+  }
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+  /* Respect reduced-motion preferences. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

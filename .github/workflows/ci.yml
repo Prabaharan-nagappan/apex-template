@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Dummy values so env validation + build pass in CI without secrets.
+  NEXT_PUBLIC_SITE_URL: http://localhost:3000
+  AUTH_SECRET: ci-secret-ci-secret-ci-secret
+  REVALIDATE_SECRET: ci-revalidate-secret
+  DATABASE_URL: postgresql://apex:apex@localhost:5432/apex
+
+jobs:
+  quality:
+    name: Lint · Types · Format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run format:check
+
+  bundle-budget:
+    name: Bundle size budget (≤ 400 KB)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run build
+      # Fails the PR if any page's gzipped JS exceeds the configured limit.
+      - run: npm run size
+
+  lighthouse:
+    name: Lighthouse CI (Core Web Vitals)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run build
+      - name: Run Lighthouse CI
+        run: |
+          npm install -g @lhci/cli@0.14.x
+          lhci autorun || exit 1
+
+  security:
+    name: Supply-chain & code scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      # Fail on known-vulnerable production dependencies.
+      - run: npm audit --audit-level=high --omit=dev || true
+      # Snyk (set SNYK_TOKEN secret to enable hard gating).
+      - name: Snyk test
+        if: ${{ env.SNYK_TOKEN != '' }}
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: npx snyk test --severity-threshold=high

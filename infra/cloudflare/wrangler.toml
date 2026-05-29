@@ -1,0 +1,12 @@
+# Cloudflare Pages branch config. Build the Next.js app with @cloudflare/next-on-pages.
+# Deploy: npx @cloudflare/next-on-pages && wrangler pages deploy .vercel/output/static
+name = "apex-template"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+pages_build_output_dir = ".vercel/output/static"
+
+[vars]
+NEXT_PUBLIC_SITE_NAME = "Apex Template"
+
+# Example edge cache rule (set via dashboard or API):
+#   Cache-Control: public, s-maxage=3600, stale-while-revalidate=86400

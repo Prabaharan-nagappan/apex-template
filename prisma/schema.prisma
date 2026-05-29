@@ -1,0 +1,57 @@
+// Prisma schema — PostgreSQL primary with a pooled (PgBouncer) connection and
+// an optional direct URL for migrations. Swap `provider` notes for PlanetScale.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")          // pooled (PgBouncer) — runtime queries
+  directUrl = env("DIRECT_DATABASE_URL")   // direct — migrations only
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  role      Role     @default(USER)
+  createdAt DateTime @default(now())
+  posts     Post[]
+
+  @@index([createdAt])
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model Post {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  excerpt     String
+  body        String
+  published   Boolean  @default(false)
+  publishedAt DateTime?
+  authorId    String
+  author      User     @relation(fields: [authorId], references: [id])
+
+  // Indexes derived from query patterns: list published posts newest-first,
+  // and look up an author's posts.
+  @@index([published, publishedAt(sort: Desc)])
+  @@index([authorId])
+}
+
+// High-write table — see prisma/partitioning.sql for native range partitioning
+// by month, applied as a raw migration after `prisma migrate`.
+model PageView {
+  id        BigInt   @id @default(autoincrement())
+  path      String
+  bucket    String?  // A/B bucket from edge middleware
+  country   String?
+  createdAt DateTime @default(now())
+
+  @@index([path, createdAt])
+}
